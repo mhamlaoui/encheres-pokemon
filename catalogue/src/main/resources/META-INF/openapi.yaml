@@ -2,10 +2,9 @@ openapi: 3.0.3
 info:
   title: Service Catalogue
   description: >-
-    Contrat minimal du service Catalogue : informations sur les Pokémon,
-    obtenues auprès de l'API externe et conservées dans un cache local.
-    Ce contrat est volontairement incomplet et doit être enrichi.
-  version: 1.0.0
+    Informations sur les Pokémon, obtenues auprès de PokeAPI et conservées
+    dans un cache local.
+  version: 1.1.0
 servers:
   - url: http://localhost:8081
 tags:
@@ -23,6 +22,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PokemonInfo"
+        "503":
+          description: PokeAPI est indisponible et le cache ne peut pas répondre
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
   /pokemons/{pokedexId}:
     get:
       tags: [Pokémon]
@@ -35,7 +40,7 @@ paths:
           schema:
             type: integer
             minimum: 1
-            maximum: 718
+            maximum: 1025
       responses:
         "200":
           description: Informations sur le Pokémon
@@ -45,6 +50,16 @@ paths:
                 $ref: "#/components/schemas/PokemonInfo"
         "404":
           description: Aucun Pokémon ne correspond à ce numéro
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+        "503":
+          description: PokeAPI est indisponible et le cache ne peut pas répondre
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
 components:
   schemas:
     PokemonInfo:
@@ -68,6 +83,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Stat"
+        imageUrl:
+          type: string
+          description: Adresse de l'illustration officielle
     Stat:
       type: object
       required: [nom, valeur]
@@ -78,3 +96,17 @@ components:
         valeur:
           type: integer
           example: 55
+    Probleme:
+      type: object
+      description: Format d'erreur commun à tous les services (RFC 9457)
+      required: [status, title, detail]
+      properties:
+        status:
+          type: integer
+          example: 404
+        title:
+          type: string
+          example: Not Found
+        detail:
+          type: string
+          description: Message destiné à l'utilisateur

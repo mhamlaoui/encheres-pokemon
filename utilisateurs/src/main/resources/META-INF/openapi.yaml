@@ -2,10 +2,9 @@ openapi: 3.0.3
 info:
   title: Service Utilisateurs
   description: >-
-    Contrat minimal du service Utilisateurs : gestion des utilisateurs et
-    de leurs Limcoins. Ce contrat est volontairement incomplet et doit
-    être enrichi.
-  version: 1.0.0
+    Gestion des utilisateurs et de leurs Limcoins. C'est le seul service qui
+    modifie un solde : les autres lui demandent un mouvement.
+  version: 1.1.0
 servers:
   - url: http://localhost:8083
 tags:
@@ -29,6 +28,8 @@ paths:
       tags: [Utilisateurs]
       summary: Crée un utilisateur (réservé à l'administrateur)
       operationId: creerUtilisateur
+      parameters:
+        - $ref: "#/components/parameters/Appelant"
       requestBody:
         required: true
         content:
@@ -44,6 +45,16 @@ paths:
                 $ref: "#/components/schemas/Utilisateur"
         "400":
           description: Données invalides
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+        "403":
+          description: L'appelant n'est pas administrateur
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
   /utilisateurs/{utilisateurId}:
     parameters:
       - name: utilisateurId
@@ -65,10 +76,16 @@ paths:
                 $ref: "#/components/schemas/Utilisateur"
         "404":
           description: Utilisateur inconnu
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
     put:
       tags: [Utilisateurs]
       summary: Modifie un utilisateur (réservé à l'administrateur)
       operationId: modifierUtilisateur
+      parameters:
+        - $ref: "#/components/parameters/Appelant"
       requestBody:
         required: true
         content:
@@ -82,22 +99,127 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Utilisateur"
+        "400":
+          description: Données invalides
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+        "403":
+          description: L'appelant n'est pas administrateur
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
         "404":
           description: Utilisateur inconnu
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
     delete:
       tags: [Utilisateurs]
       summary: Supprime un utilisateur (réservé à l'administrateur)
       operationId: supprimerUtilisateur
+      parameters:
+        - $ref: "#/components/parameters/Appelant"
       responses:
         "204":
           description: Utilisateur supprimé
+        "403":
+          description: L'appelant n'est pas administrateur
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
         "404":
           description: Utilisateur inconnu
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+  /utilisateurs/classement:
+    get:
+      tags: [Utilisateurs]
+      summary: Classement des joueurs selon leur fortune
+      operationId: classementUtilisateurs
+      parameters:
+        - name: limite
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 10
+      responses:
+        "200":
+          description: Les utilisateurs, du plus riche au moins riche
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Utilisateur"
+  /utilisateurs/{utilisateurId}/mouvements:
+    parameters:
+      - name: utilisateurId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    post:
+      tags: [Utilisateurs]
+      summary: Débite ou crédite un utilisateur
+      description: >-
+        Réservé aux autres services. L'opération peut être rejouée sans risque :
+        un operationId déjà connu n'est jamais appliqué une seconde fois.
+      operationId: enregistrerMouvement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NouveauMouvement"
+      responses:
+        "200":
+          description: Mouvement déjà appliqué auparavant, solde inchangé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Mouvement"
+        "201":
+          description: Mouvement appliqué
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Mouvement"
+        "400":
+          description: Fonds insuffisants ou données invalides
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+        "404":
+          description: Utilisateur inconnu
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
 components:
+  parameters:
+    Appelant:
+      name: X-Utilisateur-Id
+      in: header
+      description: >-
+        Utilisateur qui demande l'opération. S'il est précisé, il doit être
+        administrateur. S'il est absent, l'appel vient d'un autre service.
+      schema:
+        type: integer
+        format: int64
   schemas:
     Utilisateur:
       type: object
-      required: [id, nom, limcoins]
+      required: [id, nom, limcoins, role]
       properties:
         id:
           type: integer
@@ -107,9 +229,67 @@ components:
         limcoins:
           type: integer
           description: Limcoins disponibles (1000 à la création)
+        role:
+          type: string
+          enum: [JOUEUR, ADMIN]
     DonneesUtilisateur:
       type: object
       required: [nom]
       properties:
         nom:
           type: string
+          minLength: 1
+        limcoins:
+          type: integer
+          minimum: 0
+        role:
+          type: string
+          enum: [JOUEUR, ADMIN]
+    NouveauMouvement:
+      type: object
+      required: [operationId, montant, motif]
+      properties:
+        operationId:
+          type: string
+          description: Identifiant unique choisi par l'appelant
+          example: paiement-12-3
+        montant:
+          type: integer
+          description: Négatif pour un débit, positif pour un crédit
+          example: -450
+        motif:
+          type: string
+          example: Paiement de l'enchère 12
+    Mouvement:
+      type: object
+      required: [operationId, utilisateurId, montant, motif, date, solde]
+      properties:
+        operationId:
+          type: string
+        utilisateurId:
+          type: integer
+          format: int64
+        montant:
+          type: integer
+        motif:
+          type: string
+        date:
+          type: string
+          format: date-time
+        solde:
+          type: integer
+          description: Solde actuel de l'utilisateur
+    Probleme:
+      type: object
+      description: Format d'erreur commun à tous les services (RFC 9457)
+      required: [status, title, detail]
+      properties:
+        status:
+          type: integer
+          example: 404
+        title:
+          type: string
+          example: Not Found
+        detail:
+          type: string
+          description: Message destiné à l'utilisateur

@@ -2,14 +2,15 @@ openapi: 3.0.3
 info:
   title: Service Enchères
   description: >-
-    Contrat minimal du service Enchères : consultation des enchères en
-    cours et dépôt des mises. Ce contrat est volontairement incomplet et
-    doit être enrichi.
-  version: 1.0.0
+    Enchères, mises, paiement, et vie des Pokémon remportés (revente,
+    entraînement, remise aux enchères). La valeur réelle d'un Pokémon est
+    calculée ici et ne figure dans aucune réponse.
+  version: 1.1.0
 servers:
   - url: http://localhost:8082
 tags:
   - name: Enchères
+  - name: Pokémon
 paths:
   /encheres:
     get:
@@ -55,6 +56,10 @@ paths:
                 $ref: "#/components/schemas/Enchere"
         "404":
           description: Enchère inconnue
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
   /encheres/{enchereId}/mises:
     parameters:
       - $ref: "#/components/parameters/EnchereId"
@@ -73,6 +78,10 @@ paths:
                   $ref: "#/components/schemas/Mise"
         "404":
           description: Enchère inconnue
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
     post:
       tags: [Enchères]
       summary: Place une mise sur l'enchère
@@ -92,8 +101,298 @@ paths:
                 $ref: "#/components/schemas/Mise"
         "400":
           description: Mise refusée (montant trop faible, fonds insuffisants...)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
         "404":
           description: Enchère inconnue
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+  /encheres/ventes:
+    get:
+      tags: [Enchères]
+      summary: Les ventes les plus chères de l'histoire du jeu
+      operationId: topVentes
+      parameters:
+        - name: limite
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 5
+      responses:
+        "200":
+          description: Les enchères payées, de la plus chère à la moins chère
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Enchere"
+  /encheres/gagnees:
+    get:
+      tags: [Enchères]
+      summary: Enchères remportées par un utilisateur et pas encore payées
+      operationId: listerEncheresGagnees
+      parameters:
+        - name: utilisateurId
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Les enchères à payer ou à abandonner
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Enchere"
+  /encheres/{enchereId}/paiement:
+    parameters:
+      - $ref: "#/components/parameters/EnchereId"
+    post:
+      tags: [Enchères]
+      summary: Paie une enchère remportée
+      operationId: payerEnchere
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Demande"
+      responses:
+        "200":
+          description: Enchère payée, le Pokémon change de propriétaire
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enchere"
+        "400":
+          description: Fonds insuffisants
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+        "403":
+          description: L'utilisateur n'est pas le gagnant
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+        "404":
+          description: Enchère inconnue
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+        "409":
+          description: L'enchère n'attend pas de paiement
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+  /encheres/{enchereId}/abandon:
+    parameters:
+      - $ref: "#/components/parameters/EnchereId"
+    post:
+      tags: [Enchères]
+      summary: Abandonne une enchère remportée
+      operationId: abandonnerEnchere
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Demande"
+      responses:
+        "204":
+          description: Enchère abandonnée, proposée à l'enchérisseur suivant
+        "403":
+          description: L'utilisateur n'est pas le gagnant
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+        "404":
+          description: Enchère inconnue
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+        "409":
+          description: L'enchère n'attend pas de paiement
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+  /pokemons:
+    get:
+      tags: [Pokémon]
+      summary: Les Pokémon possédés par un utilisateur
+      operationId: listerPokemons
+      parameters:
+        - name: proprietaireId
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: La collection de cet utilisateur
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PokemonPossede"
+  /pokemons/{pokemonId}/encheres:
+    parameters:
+      - $ref: "#/components/parameters/PokemonId"
+    get:
+      tags: [Pokémon]
+      summary: Historique de toutes les enchères d'un Pokémon
+      operationId: listerEncheresDuPokemon
+      responses:
+        "200":
+          description: Les enchères de ce Pokémon, de la plus ancienne à la plus récente
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Enchere"
+        "404":
+          description: Pokémon inconnu
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+    post:
+      tags: [Pokémon]
+      summary: Remet un Pokémon aux enchères
+      operationId: remettreAuxEncheres
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NouvelleEnchere"
+      responses:
+        "201":
+          description: Enchère créée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enchere"
+        "400":
+          description: Données invalides
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+        "403":
+          description: L'utilisateur n'est pas le propriétaire
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+        "404":
+          description: Pokémon inconnu
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+        "409":
+          description: Le Pokémon est déjà en vente, en entraînement ou vendu
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+  /pokemons/{pokemonId}/vente:
+    parameters:
+      - $ref: "#/components/parameters/PokemonId"
+    post:
+      tags: [Pokémon]
+      summary: Vend un Pokémon au système, à sa valeur réelle
+      operationId: vendrePokemon
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Demande"
+      responses:
+        "204":
+          description: Pokémon vendu. Le prix n'est pas communiqué, seul le solde change.
+        "403":
+          description: L'utilisateur n'est pas le propriétaire
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+        "404":
+          description: Pokémon inconnu
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+        "409":
+          description: Le Pokémon est déjà en vente, en entraînement ou vendu
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+  /pokemons/{pokemonId}/entrainements:
+    parameters:
+      - $ref: "#/components/parameters/PokemonId"
+    post:
+      tags: [Pokémon]
+      summary: Entraîne un Pokémon (250 Limcoins et 1 % par tranche)
+      operationId: entrainerPokemon
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NouvelEntrainement"
+      responses:
+        "201":
+          description: Entraînement commencé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Entrainement"
+        "400":
+          description: Nombre de tranches invalide ou fonds insuffisants
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+        "403":
+          description: L'utilisateur n'est pas le propriétaire
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+        "404":
+          description: Pokémon inconnu
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+        "409":
+          description: Le Pokémon n'est pas disponible, ou un autre est déjà en entraînement
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
 components:
   parameters:
     EnchereId:
@@ -103,10 +402,17 @@ components:
       schema:
         type: integer
         format: int64
+    PokemonId:
+      name: pokemonId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
   schemas:
     Enchere:
       type: object
-      required: [id, pokemon, dateFin]
+      required: [id, pokemon, dateFin, statut]
       properties:
         id:
           type: integer
@@ -118,6 +424,22 @@ components:
           format: date-time
         meilleureMise:
           $ref: "#/components/schemas/Mise"
+        statut:
+          type: string
+          enum: [EN_COURS, EN_ATTENTE_PAIEMENT, PAIEMENT_EN_COURS, PAYEE, SANS_PRENEUR]
+        vendeurId:
+          type: integer
+          format: int64
+          description: Absent si le système est le vendeur
+        gagnantId:
+          type: integer
+          format: int64
+        montantDu:
+          type: integer
+          description: Montant à payer par le gagnant
+        echeancePaiement:
+          type: string
+          format: date-time
     PokemonEnVente:
       type: object
       description: Pokémon mis aux enchères. Sa valeur réelle n'y figure pas.
@@ -142,6 +464,24 @@ components:
             $ref: "#/components/schemas/Stat"
         miseAPrix:
           type: integer
+        imageUrl:
+          type: string
+    PokemonPossede:
+      description: Pokémon d'une collection. Sa valeur réelle n'y figure pas.
+      allOf:
+        - $ref: "#/components/schemas/PokemonEnVente"
+        - type: object
+          required: [etat]
+          properties:
+            proprietaireId:
+              type: integer
+              format: int64
+            etat:
+              type: string
+              enum: [DISPONIBLE, EN_VENTE, EN_ENTRAINEMENT, VENDU]
+            finEntrainement:
+              type: string
+              format: date-time
     Stat:
       type: object
       required: [nom, valeur]
@@ -175,3 +515,63 @@ components:
         montant:
           type: integer
           minimum: 1
+    Demande:
+      type: object
+      description: Utilisateur qui demande l'opération
+      required: [utilisateurId]
+      properties:
+        utilisateurId:
+          type: integer
+          format: int64
+    NouvelleEnchere:
+      type: object
+      required: [utilisateurId, miseAPrix]
+      properties:
+        utilisateurId:
+          type: integer
+          format: int64
+        miseAPrix:
+          type: integer
+          minimum: 1
+    NouvelEntrainement:
+      type: object
+      required: [utilisateurId, tranches]
+      properties:
+        utilisateurId:
+          type: integer
+          format: int64
+        tranches:
+          type: integer
+          minimum: 1
+          maximum: 10
+    Entrainement:
+      type: object
+      required: [id, pokemonId, tranches, cout, dateFin]
+      properties:
+        id:
+          type: integer
+          format: int64
+        pokemonId:
+          type: integer
+          format: int64
+        tranches:
+          type: integer
+        cout:
+          type: integer
+        dateFin:
+          type: string
+          format: date-time
+    Probleme:
+      type: object
+      description: Format d'erreur commun à tous les services (RFC 9457)
+      required: [status, title, detail]
+      properties:
+        status:
+          type: integer
+          example: 404
+        title:
+          type: string
+          example: Not Found
+        detail:
+          type: string
+          description: Message destiné à l'utilisateur
