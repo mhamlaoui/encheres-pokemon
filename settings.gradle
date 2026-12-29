@@ -1,0 +1,17 @@
+pluginManagement {
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    plugins {
+        id "${quarkusPluginId}" version "${quarkusPluginVersion}"
+    }
+}
+
+rootProject.name = 'encheres-pokemon'
+
+// Un module Gradle par service : chacun est une application Quarkus independante
+include 'catalogue'
+include 'encheres'
+include 'utilisateurs'
+include 'passerelle'

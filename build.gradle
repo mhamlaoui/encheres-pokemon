@@ -1,0 +1,51 @@
+plugins {
+    id 'base'
+}
+
+// Configuration commune aux quatre services
+subprojects {
+    apply plugin: 'java'
+
+    group = 'fr.unilim.pokemon'
+    version = '1.0.0'
+
+    repositories {
+        mavenCentral()
+    }
+
+    java {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.compilerArgs << '-parameters'
+    }
+
+    tasks.withType(Test).configureEach {
+        systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+    }
+}
+
+// Serveur H2 externe : ./gradlew startH2 (a laisser ouvert)
+repositories {
+    mavenCentral()
+}
+
+configurations {
+    serveurH2
+}
+
+dependencies {
+    serveurH2 'com.h2database:h2:2.4.240'
+}
+
+tasks.register('startH2', JavaExec) {
+    group = 'application'
+    description = 'Lance le serveur H2 (TCP 9092, console web http://localhost:8090)'
+    classpath = configurations.serveurH2
+    mainClass = 'org.h2.tools.Server'
+    args '-tcp', '-tcpPort', '9092', '-web', '-webPort', '8090',
+            '-ifNotExists', '-baseDir', file('donnees').absolutePath
+}

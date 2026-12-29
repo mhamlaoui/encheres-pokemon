@@ -1,0 +1,11 @@
+.gradle/
+build/
+.idea/
+*.iml
+out/
+node_modules/
+dist/
+donnees/
+*.mv.db
+*.trace.db
+.env
