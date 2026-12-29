@@ -1,14 +1,20 @@
 package fr.unilim.pokemon.encheres.rest;
 
 import fr.unilim.pokemon.encheres.rest.dto.EnchereDTO;
+import fr.unilim.pokemon.encheres.rest.dto.MiseDTO;
+import fr.unilim.pokemon.encheres.rest.dto.NouvelleMiseDTO;
 import fr.unilim.pokemon.encheres.service.EnchereService;
+import fr.unilim.pokemon.encheres.service.MiseService;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 
 import java.util.List;
 
@@ -20,6 +26,9 @@ public class EnchereResource {
     @Inject
     EnchereService service;
 
+    @Inject
+    MiseService mises;
+
     @GET
     public List<EnchereDTO> lister() {
         return service.listerEnCours().stream().map(EnchereDTO::de).toList();
@@ -29,5 +38,15 @@ public class EnchereResource {
     @Path("/{enchereId}")
     public EnchereDTO detail(@PathParam("enchereId") Long enchereId) {
         return EnchereDTO.de(service.trouver(enchereId));
+    }
+
+    @POST
+    @Path("/{enchereId}/mises")
+    public Response placerMise(@PathParam("enchereId") Long enchereId, NouvelleMiseDTO demande) {
+        if (demande == null) {
+            throw new BadRequestException("La mise est vide.");
+        }
+        MiseDTO creee = MiseDTO.de(mises.placer(enchereId, demande.utilisateurId(), demande.montant()));
+        return Response.status(Response.Status.CREATED).entity(creee).build();
     }
 }
