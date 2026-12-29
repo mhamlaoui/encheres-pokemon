@@ -1,14 +1,26 @@
 package fr.unilim.pokemon.encheres.service;
 
+import fr.unilim.pokemon.encheres.client.PokemonInfo;
 import fr.unilim.pokemon.encheres.modele.Enchere;
+import fr.unilim.pokemon.encheres.modele.EtatPokemon;
+import fr.unilim.pokemon.encheres.modele.Pokemon;
+import fr.unilim.pokemon.encheres.modele.Stat;
+import fr.unilim.pokemon.encheres.modele.StatutEnchere;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Transactional;
 import jakarta.ws.rs.NotFoundException;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 /** Règles du jeu concernant les enchères. */
 @ApplicationScoped
 public class EnchereService {
+
+    @ConfigProperty(name = "jeu.enchere.duree")
+    Duration duree;
 
     public List<Enchere> listerEnCours() {
         return Enchere.enCours();
@@ -19,6 +31,30 @@ public class EnchereService {
         if (enchere == null) {
             throw new NotFoundException("L'enchère " + enchereId + " n'existe pas.");
         }
+        return enchere;
+    }
+
+    /** Crée un Pokémon et le met en vente au nom du système. */
+    @Transactional
+    public Enchere ouvrir(PokemonInfo info, int valeurReelle, int miseAPrix) {
+        Pokemon pokemon = new Pokemon();
+        pokemon.pokedexId = info.pokedexId();
+        pokemon.nom = info.nom();
+        pokemon.description = info.description();
+        pokemon.imageUrl = info.imageUrl();
+        pokemon.types.addAll(info.types());
+        info.stats().forEach(s -> pokemon.stats.add(new Stat(s.nom(), s.valeur())));
+        pokemon.valeurReelle = valeurReelle;
+        pokemon.miseAPrix = miseAPrix;
+        pokemon.etat = EtatPokemon.EN_VENTE;
+        pokemon.persist();
+
+        Enchere enchere = new Enchere();
+        enchere.pokemon = pokemon;
+        enchere.miseAPrix = miseAPrix;
+        enchere.dateFin = OffsetDateTime.now().plus(duree);
+        enchere.statut = StatutEnchere.EN_COURS;
+        enchere.persist();
         return enchere;
     }
 }
