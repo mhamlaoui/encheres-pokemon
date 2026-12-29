@@ -32,3 +32,8 @@ Les bases sont des fichiers du dossier `donnees/`. Pour repartir de zéro, arrê
 
 - `contrats/` : contrats OpenAPI fournis avec le sujet (référence, non modifiés)
 - `<service>/src/main/resources/META-INF/openapi.yaml` : contrat complet de chaque service
+
+## Problème connu
+
+Après l'ajout des premières classes dans un module encore vide, Gradle peut garder un ancien résultat : le service démarre mais répond 404 partout.
+Il suffit de lancer une fois `./gradlew clean build`.
