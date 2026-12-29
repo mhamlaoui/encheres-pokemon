@@ -1,0 +1,177 @@
+openapi: 3.0.3
+info:
+  title: Service Enchères
+  description: >-
+    Contrat minimal du service Enchères : consultation des enchères en
+    cours et dépôt des mises. Ce contrat est volontairement incomplet et
+    doit être enrichi.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8082
+tags:
+  - name: Enchères
+paths:
+  /encheres:
+    get:
+      tags: [Enchères]
+      summary: Liste les enchères en cours, avec des filtres facultatifs
+      operationId: listerEncheres
+      parameters:
+        - name: type
+          in: query
+          description: Type de Pokémon (eau, feu, plante...)
+          schema:
+            type: string
+        - name: prixMin
+          in: query
+          schema:
+            type: integer
+        - name: prixMax
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Les enchères correspondant aux filtres
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Enchere"
+  /encheres/{enchereId}:
+    parameters:
+      - $ref: "#/components/parameters/EnchereId"
+    get:
+      tags: [Enchères]
+      summary: Détail d'une enchère
+      operationId: getEnchere
+      responses:
+        "200":
+          description: L'enchère demandée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enchere"
+        "404":
+          description: Enchère inconnue
+  /encheres/{enchereId}/mises:
+    parameters:
+      - $ref: "#/components/parameters/EnchereId"
+    get:
+      tags: [Enchères]
+      summary: Historique de toutes les mises de l'enchère
+      operationId: listerMises
+      responses:
+        "200":
+          description: Les mises, de la plus ancienne à la plus récente
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Mise"
+        "404":
+          description: Enchère inconnue
+    post:
+      tags: [Enchères]
+      summary: Place une mise sur l'enchère
+      operationId: placerMise
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NouvelleMise"
+      responses:
+        "201":
+          description: Mise enregistrée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Mise"
+        "400":
+          description: Mise refusée (montant trop faible, fonds insuffisants...)
+        "404":
+          description: Enchère inconnue
+components:
+  parameters:
+    EnchereId:
+      name: enchereId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+  schemas:
+    Enchere:
+      type: object
+      required: [id, pokemon, dateFin]
+      properties:
+        id:
+          type: integer
+          format: int64
+        pokemon:
+          $ref: "#/components/schemas/PokemonEnVente"
+        dateFin:
+          type: string
+          format: date-time
+        meilleureMise:
+          $ref: "#/components/schemas/Mise"
+    PokemonEnVente:
+      type: object
+      description: Pokémon mis aux enchères. Sa valeur réelle n'y figure pas.
+      required: [id, pokedexId, nom, types, stats, miseAPrix]
+      properties:
+        id:
+          type: integer
+          format: int64
+        pokedexId:
+          type: integer
+        nom:
+          type: string
+        description:
+          type: string
+        types:
+          type: array
+          items:
+            type: string
+        stats:
+          type: array
+          items:
+            $ref: "#/components/schemas/Stat"
+        miseAPrix:
+          type: integer
+    Stat:
+      type: object
+      required: [nom, valeur]
+      properties:
+        nom:
+          type: string
+        valeur:
+          type: integer
+    Mise:
+      type: object
+      required: [id, utilisateurId, montant, date]
+      properties:
+        id:
+          type: integer
+          format: int64
+        utilisateurId:
+          type: integer
+          format: int64
+        montant:
+          type: integer
+        date:
+          type: string
+          format: date-time
+    NouvelleMise:
+      type: object
+      required: [utilisateurId, montant]
+      properties:
+        utilisateurId:
+          type: integer
+          format: int64
+        montant:
+          type: integer
+          minimum: 1

@@ -1,0 +1,115 @@
+openapi: 3.0.3
+info:
+  title: Service Utilisateurs
+  description: >-
+    Contrat minimal du service Utilisateurs : gestion des utilisateurs et
+    de leurs Limcoins. Ce contrat est volontairement incomplet et doit
+    être enrichi.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8083
+tags:
+  - name: Utilisateurs
+paths:
+  /utilisateurs:
+    get:
+      tags: [Utilisateurs]
+      summary: Liste les utilisateurs
+      operationId: listerUtilisateurs
+      responses:
+        "200":
+          description: Les utilisateurs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Utilisateur"
+    post:
+      tags: [Utilisateurs]
+      summary: Crée un utilisateur (réservé à l'administrateur)
+      operationId: creerUtilisateur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DonneesUtilisateur"
+      responses:
+        "201":
+          description: Utilisateur créé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Utilisateur"
+        "400":
+          description: Données invalides
+  /utilisateurs/{utilisateurId}:
+    parameters:
+      - name: utilisateurId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    get:
+      tags: [Utilisateurs]
+      summary: Détail d'un utilisateur
+      operationId: getUtilisateur
+      responses:
+        "200":
+          description: L'utilisateur demandé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Utilisateur"
+        "404":
+          description: Utilisateur inconnu
+    put:
+      tags: [Utilisateurs]
+      summary: Modifie un utilisateur (réservé à l'administrateur)
+      operationId: modifierUtilisateur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DonneesUtilisateur"
+      responses:
+        "200":
+          description: Utilisateur modifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Utilisateur"
+        "404":
+          description: Utilisateur inconnu
+    delete:
+      tags: [Utilisateurs]
+      summary: Supprime un utilisateur (réservé à l'administrateur)
+      operationId: supprimerUtilisateur
+      responses:
+        "204":
+          description: Utilisateur supprimé
+        "404":
+          description: Utilisateur inconnu
+components:
+  schemas:
+    Utilisateur:
+      type: object
+      required: [id, nom, limcoins]
+      properties:
+        id:
+          type: integer
+          format: int64
+        nom:
+          type: string
+        limcoins:
+          type: integer
+          description: Limcoins disponibles (1000 à la création)
+    DonneesUtilisateur:
+      type: object
+      required: [nom]
+      properties:
+        nom:
+          type: string

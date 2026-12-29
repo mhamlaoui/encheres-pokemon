@@ -1,0 +1,80 @@
+openapi: 3.0.3
+info:
+  title: Service Catalogue
+  description: >-
+    Contrat minimal du service Catalogue : informations sur les Pokémon,
+    obtenues auprès de l'API externe et conservées dans un cache local.
+    Ce contrat est volontairement incomplet et doit être enrichi.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8081
+tags:
+  - name: Pokémon
+paths:
+  /pokemons/aleatoire:
+    get:
+      tags: [Pokémon]
+      summary: Tire un Pokémon au hasard
+      operationId: tirerPokemon
+      responses:
+        "200":
+          description: Le Pokémon tiré au sort
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PokemonInfo"
+  /pokemons/{pokedexId}:
+    get:
+      tags: [Pokémon]
+      summary: Informations sur un Pokémon à partir de son numéro
+      operationId: getPokemon
+      parameters:
+        - name: pokedexId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 718
+      responses:
+        "200":
+          description: Informations sur le Pokémon
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PokemonInfo"
+        "404":
+          description: Aucun Pokémon ne correspond à ce numéro
+components:
+  schemas:
+    PokemonInfo:
+      type: object
+      required: [pokedexId, nom, types, stats]
+      properties:
+        pokedexId:
+          type: integer
+          example: 25
+        nom:
+          type: string
+          example: Pikachu
+        description:
+          type: string
+        types:
+          type: array
+          items:
+            type: string
+          example: [electrik]
+        stats:
+          type: array
+          items:
+            $ref: "#/components/schemas/Stat"
+    Stat:
+      type: object
+      required: [nom, valeur]
+      properties:
+        nom:
+          type: string
+          example: attaque
+        valeur:
+          type: integer
+          example: 55
