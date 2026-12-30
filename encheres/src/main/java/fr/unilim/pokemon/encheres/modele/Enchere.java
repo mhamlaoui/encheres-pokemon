@@ -45,6 +45,11 @@ public class Enchere extends PanacheEntity {
         return mises.stream().max(Comparator.comparingInt(m -> m.montant)).orElse(null);
     }
 
+    /** Les mises de la plus haute à la plus basse. */
+    public List<Mise> misesDecroissantes() {
+        return mises.stream().sorted(Comparator.comparingInt((Mise m) -> m.montant).reversed()).toList();
+    }
+
     /** La meilleure mise, ou la mise à prix si personne n'a encore misé. */
     public int prixActuel() {
         Mise meilleure = meilleureMise();
@@ -54,6 +59,12 @@ public class Enchere extends PanacheEntity {
     /** Les enchères ouvertes, celles qui finissent en premier d'abord. */
     public static List<Enchere> enCours() {
         return list("statut = ?1 and dateFin > ?2 order by dateFin, id",
+                StatutEnchere.EN_COURS, OffsetDateTime.now());
+    }
+
+    /** Les enchères dont la date de fin est passée mais qui n'ont pas encore été traitées. */
+    public static List<Enchere> aCloturer() {
+        return list("statut = ?1 and dateFin <= ?2 order by dateFin, id",
                 StatutEnchere.EN_COURS, OffsetDateTime.now());
     }
 }
