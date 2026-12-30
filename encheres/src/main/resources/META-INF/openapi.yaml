@@ -20,15 +20,17 @@ paths:
       parameters:
         - name: type
           in: query
-          description: Type de Pokémon (eau, feu, plante...)
+          description: Type de Pokémon (eau, feu, plante...), sans tenir compte des majuscules
           schema:
             type: string
         - name: prixMin
           in: query
+          description: Prix actuel minimum (meilleure mise, ou mise à prix s'il n'y a pas de mise)
           schema:
             type: integer
         - name: prixMax
           in: query
+          description: Prix actuel maximum
           schema:
             type: integer
       responses:

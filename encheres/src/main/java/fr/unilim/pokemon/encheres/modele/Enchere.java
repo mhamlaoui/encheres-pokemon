@@ -45,6 +45,12 @@ public class Enchere extends PanacheEntity {
         return mises.stream().max(Comparator.comparingInt(m -> m.montant)).orElse(null);
     }
 
+    /** La meilleure mise, ou la mise à prix si personne n'a encore misé. */
+    public int prixActuel() {
+        Mise meilleure = meilleureMise();
+        return meilleure == null ? miseAPrix : meilleure.montant;
+    }
+
     /** Les enchères ouvertes, celles qui finissent en premier d'abord. */
     public static List<Enchere> enCours() {
         return list("statut = ?1 and dateFin > ?2 order by dateFin, id",

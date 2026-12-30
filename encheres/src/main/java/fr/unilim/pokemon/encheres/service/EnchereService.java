@@ -26,6 +26,16 @@ public class EnchereService {
         return Enchere.enCours();
     }
 
+    /** Un filtre null (ou un type vide) est ignoré. */
+    public List<Enchere> rechercher(String type, Integer prixMin, Integer prixMax) {
+        return listerEnCours().stream()
+                .filter(e -> type == null || type.isBlank()
+                        || e.pokemon.types.stream().anyMatch(t -> t.equalsIgnoreCase(type.trim())))
+                .filter(e -> prixMin == null || e.prixActuel() >= prixMin)
+                .filter(e -> prixMax == null || e.prixActuel() <= prixMax)
+                .toList();
+    }
+
     public Enchere trouver(Long enchereId) {
         Enchere enchere = Enchere.findById(enchereId);
         if (enchere == null) {
