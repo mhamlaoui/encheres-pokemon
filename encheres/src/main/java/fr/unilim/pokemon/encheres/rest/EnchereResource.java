@@ -1,10 +1,12 @@
 package fr.unilim.pokemon.encheres.rest;
 
+import fr.unilim.pokemon.encheres.rest.dto.DemandeDTO;
 import fr.unilim.pokemon.encheres.rest.dto.EnchereDTO;
 import fr.unilim.pokemon.encheres.rest.dto.MiseDTO;
 import fr.unilim.pokemon.encheres.rest.dto.NouvelleMiseDTO;
 import fr.unilim.pokemon.encheres.service.EnchereService;
 import fr.unilim.pokemon.encheres.service.MiseService;
+import fr.unilim.pokemon.encheres.service.PaiementService;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.Consumes;
@@ -29,6 +31,9 @@ public class EnchereResource {
 
     @Inject
     MiseService mises;
+
+    @Inject
+    PaiementService paiements;
 
     @GET
     public List<EnchereDTO> lister(@QueryParam("type") String type,
@@ -57,5 +62,11 @@ public class EnchereResource {
         }
         MiseDTO creee = MiseDTO.de(mises.placer(enchereId, demande.utilisateurId(), demande.montant()));
         return Response.status(Response.Status.CREATED).entity(creee).build();
+    }
+
+    @POST
+    @Path("/{enchereId}/paiement")
+    public EnchereDTO payer(@PathParam("enchereId") Long enchereId, DemandeDTO demande) {
+        return EnchereDTO.de(paiements.payer(enchereId, demande == null ? null : demande.utilisateurId()));
     }
 }

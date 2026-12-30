@@ -199,6 +199,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Probleme"
+        "503":
+          description: Le service Utilisateurs ne répond pas, le paiement reste en cours
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
   /encheres/{enchereId}/abandon:
     parameters:
       - $ref: "#/components/parameters/EnchereId"
