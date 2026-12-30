@@ -40,6 +40,12 @@ public class EnchereResource {
         return EnchereDTO.de(service.trouver(enchereId));
     }
 
+    @GET
+    @Path("/{enchereId}/mises")
+    public List<MiseDTO> historique(@PathParam("enchereId") Long enchereId) {
+        return service.trouver(enchereId).mises.stream().map(MiseDTO::de).toList();
+    }
+
     @POST
     @Path("/{enchereId}/mises")
     public Response placerMise(@PathParam("enchereId") Long enchereId, NouvelleMiseDTO demande) {

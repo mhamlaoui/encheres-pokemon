@@ -34,6 +34,14 @@ public class EnchereService {
         return enchere;
     }
 
+    /** Toutes les ventes d'un Pokémon, de la plus ancienne à la plus récente. */
+    public List<Enchere> listerPourPokemon(Long pokemonId) {
+        if (Pokemon.findById(pokemonId) == null) {
+            throw new NotFoundException("Le Pokémon " + pokemonId + " n'existe pas.");
+        }
+        return Enchere.list("pokemon.id = ?1 order by id", pokemonId);
+    }
+
     /** Crée un Pokémon et le met en vente au nom du système. */
     @Transactional
     public Enchere ouvrir(PokemonInfo info, int valeurReelle, int miseAPrix) {
