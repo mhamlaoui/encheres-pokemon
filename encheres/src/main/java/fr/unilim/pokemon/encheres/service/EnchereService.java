@@ -54,6 +54,16 @@ public class EnchereService {
                 List.of(StatutEnchere.EN_ATTENTE_PAIEMENT, StatutEnchere.PAIEMENT_EN_COURS));
     }
 
+    /** Les enchères payées les plus chères depuis le début du jeu. À prix égal, la plus ancienne d'abord. */
+    public List<Enchere> topVentes(int limite) {
+        if (limite < 1) {
+            throw new BadRequestException("La limite doit être d'au moins 1.");
+        }
+        return Enchere.find("statut = ?1 order by montantDu desc, id", StatutEnchere.PAYEE)
+                .page(0, limite)
+                .list();
+    }
+
     /** Toutes les ventes d'un Pokémon, de la plus ancienne à la plus récente. */
     public List<Enchere> listerPourPokemon(Long pokemonId) {
         if (Pokemon.findById(pokemonId) == null) {

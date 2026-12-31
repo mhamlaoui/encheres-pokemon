@@ -134,6 +134,12 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Enchere"
+        "400":
+          description: Limite inférieure à 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
   /encheres/gagnees:
     get:
       tags: [Enchères]

@@ -10,6 +10,7 @@ import fr.unilim.pokemon.encheres.service.PaiementService;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -40,6 +41,12 @@ public class EnchereResource {
                                    @QueryParam("prixMin") Integer prixMin,
                                    @QueryParam("prixMax") Integer prixMax) {
         return service.rechercher(type, prixMin, prixMax).stream().map(EnchereDTO::de).toList();
+    }
+
+    @GET
+    @Path("/ventes")
+    public List<EnchereDTO> topVentes(@QueryParam("limite") @DefaultValue("5") int limite) {
+        return service.topVentes(limite).stream().map(EnchereDTO::de).toList();
     }
 
     @GET
