@@ -22,9 +22,10 @@ import java.time.OffsetDateTime;
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @QuarkusTest
-class AbandonTest {
+class JoueurSuivantTest {
 
     static final long SACHA = 1;
     static final long ONDINE = 2;
@@ -128,5 +129,51 @@ class AbandonTest {
 
         demander("paiement", id, SACHA).statusCode(200);
         demander("abandon", id, SACHA).statusCode(409);
+    }
+
+    private void depasserLeDelai(Long id) {
+        QuarkusTransaction.requiringNew().run(() -> {
+            Enchere e = Enchere.findById(id);
+            e.echeancePaiement = OffsetDateTime.now().minusSeconds(1);
+        });
+    }
+
+    @Test
+    void chaqueDelaiDepassePasseAuJoueurSuivant() {
+        Long id = terminee();
+
+        depasserLeDelai(id);
+        cloture.cloturer();
+        verifierGagnant(id, ONDINE, 600);
+        assertTrue(relire(id).echeancePaiement.isAfter(OffsetDateTime.now()), "Ondine a son propre délai");
+
+        depasserLeDelai(id);
+        cloture.cloturer();
+        verifierGagnant(id, PIERRE, 500);
+
+        depasserLeDelai(id);
+        cloture.cloturer();
+        assertEquals(StatutEnchere.SANS_PRENEUR, relire(id).statut);
+    }
+
+    @Test
+    void tantQueLeDelaiCourtLeGagnantResteLeMeme() {
+        Long id = terminee();
+        cloture.cloturer();
+        verifierGagnant(id, SACHA, 700);
+    }
+
+    @Test
+    void unPaiementEnCoursNEstPasAnnuleParLeDelai() {
+        Long id = terminee();
+        QuarkusTransaction.requiringNew().run(() -> {
+            Enchere e = Enchere.findById(id);
+            e.statut = StatutEnchere.PAIEMENT_EN_COURS;
+            e.echeancePaiement = OffsetDateTime.now().minusSeconds(1);
+        });
+
+        cloture.cloturer();
+        assertEquals(StatutEnchere.PAIEMENT_EN_COURS, relire(id).statut);
+        assertEquals(SACHA, relire(id).gagnantId);
     }
 }

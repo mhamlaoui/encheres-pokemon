@@ -87,4 +87,10 @@ public class Enchere extends PanacheEntity {
         return list("statut = ?1 and dateFin <= ?2 order by dateFin, id",
                 StatutEnchere.EN_COURS, OffsetDateTime.now());
     }
+
+    /** Les enchères dont le gagnant a laissé passer le délai de paiement. */
+    public static List<Enchere> impayees() {
+        return list("statut = ?1 and echeancePaiement <= ?2 order by id",
+                StatutEnchere.EN_ATTENTE_PAIEMENT, OffsetDateTime.now());
+    }
 }

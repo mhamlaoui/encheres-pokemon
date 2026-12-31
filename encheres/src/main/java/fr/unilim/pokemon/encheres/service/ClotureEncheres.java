@@ -19,7 +19,7 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-/** Termine les enchères arrivées à leur date de fin et désigne le gagnant. */
+/** Termine les enchères arrivées à leur date de fin, désigne le gagnant et surveille le délai de paiement. */
 @ApplicationScoped
 public class ClotureEncheres {
 
@@ -32,6 +32,8 @@ public class ClotureEncheres {
 
     @Scheduled(every = "5s", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     public void cloturer() {
+        ecarterLesRetardataires();
+
         List<Long> terminees = QuarkusTransaction.requiringNew().call(() ->
                 Enchere.aCloturer().stream().map(e -> e.id).toList());
 
@@ -42,6 +44,22 @@ public class ClotureEncheres {
                 // L'enchère reste EN_COURS : on réessaiera au prochain passage
                 Log.warn("Clôture de l'enchère " + enchereId + " reportée : " + e.getMessage());
             }
+        }
+    }
+
+    /** Un gagnant qui n'a pas payé à temps perd l'enchère, comme s'il l'avait abandonnée. */
+    private void ecarterLesRetardataires() {
+        List<Long> impayees = QuarkusTransaction.requiringNew().call(() ->
+                Enchere.impayees().stream().map(e -> e.id).toList());
+
+        for (Long enchereId : impayees) {
+            QuarkusTransaction.requiringNew().run(() -> {
+                Enchere enchere = Enchere.findById(enchereId, LockModeType.PESSIMISTIC_WRITE);
+                // Le joueur a pu payer ou abandonner juste avant le verrou
+                if (enchere.statut == StatutEnchere.EN_ATTENTE_PAIEMENT) {
+                    enchere.ecarterGagnant();
+                }
+            });
         }
     }
 
