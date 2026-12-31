@@ -73,6 +73,16 @@ public class EnchereResource {
     @POST
     @Path("/{enchereId}/paiement")
     public EnchereDTO payer(@PathParam("enchereId") Long enchereId, DemandeDTO demande) {
-        return EnchereDTO.de(paiements.payer(enchereId, demande == null ? null : demande.utilisateurId()));
+        return EnchereDTO.de(paiements.payer(enchereId, utilisateur(demande)));
+    }
+
+    @POST
+    @Path("/{enchereId}/abandon")
+    public void abandonner(@PathParam("enchereId") Long enchereId, DemandeDTO demande) {
+        paiements.abandonner(enchereId, utilisateur(demande));
+    }
+
+    private Long utilisateur(DemandeDTO demande) {
+        return demande == null ? null : demande.utilisateurId();
     }
 }

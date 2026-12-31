@@ -41,8 +41,6 @@ public class PaiementService {
     private final Set<Long> enTraitement = ConcurrentHashMap.newKeySet();
 
     public Enchere payer(Long enchereId, Long utilisateurId) {
-        // 404 si elle n'existe pas. Transaction à part, sinon Hibernate garderait l'ancien statut en mémoire
-        QuarkusTransaction.requiringNew().run(() -> encheres.trouver(enchereId));
         if (!enTraitement.add(enchereId)) {
             throw new ClientErrorException("Un paiement est déjà en cours pour cette enchère.", 409);
         }
@@ -102,11 +100,27 @@ public class PaiementService {
         changerStatut(enchere.id, StatutEnchere.PAYEE);
     }
 
+    /** Le gagnant renonce : la clôture proposera l'enchère au joueur suivant à son prochain passage. */
+    public void abandonner(Long enchereId, Long utilisateurId) {
+        QuarkusTransaction.requiringNew().run(() -> verifierGagnant(enchereId, utilisateurId).ecarterGagnant());
+    }
+
     /** Étape 1 : vérifie la demande et réserve l'enchère. */
     private Enchere commencer(Long enchereId, Long utilisateurId) {
+        Enchere enchere = verifierGagnant(enchereId, utilisateurId);
+        if (enchere.echeancePaiement.isBefore(OffsetDateTime.now())) {
+            throw new ClientErrorException("Le délai de paiement est dépassé.", 409);
+        }
+        enchere.statut = StatutEnchere.PAIEMENT_EN_COURS;
+        return enchere;
+    }
+
+    /** Verrouille l'enchère et vérifie que ce joueur doit bien la payer. */
+    private Enchere verifierGagnant(Long enchereId, Long utilisateurId) {
         if (utilisateurId == null) {
             throw new BadRequestException("Il faut préciser l'utilisateur.");
         }
+        encheres.trouver(enchereId); // 404 si elle n'existe pas
         Enchere enchere = Enchere.findById(enchereId, LockModeType.PESSIMISTIC_WRITE);
         Enchere.getEntityManager().refresh(enchere); // relit l'état, une autre demande a pu passer avant
         if (enchere.statut != StatutEnchere.EN_ATTENTE_PAIEMENT) {
@@ -115,10 +129,6 @@ public class PaiementService {
         if (!utilisateurId.equals(enchere.gagnantId)) {
             throw new ForbiddenException("Vous n'avez pas gagné cette enchère.");
         }
-        if (enchere.echeancePaiement.isBefore(OffsetDateTime.now())) {
-            throw new ClientErrorException("Le délai de paiement est dépassé.", 409);
-        }
-        enchere.statut = StatutEnchere.PAIEMENT_EN_COURS;
         return enchere;
     }
 

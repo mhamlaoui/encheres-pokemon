@@ -227,6 +227,12 @@ paths:
       responses:
         "204":
           description: Enchère abandonnée, proposée à l'enchérisseur suivant
+        "400":
+          description: Utilisateur non précisé
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
         "403":
           description: L'utilisateur n'est pas le gagnant
           content:

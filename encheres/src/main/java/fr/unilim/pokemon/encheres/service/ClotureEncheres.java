@@ -49,7 +49,7 @@ public class ClotureEncheres {
         // Le verrou attend la fin d'une mise en cours d'enregistrement, pour ne pas l'oublier
         List<Mise> candidates = QuarkusTransaction.requiringNew().call(() -> {
             Enchere enchere = Enchere.findById(enchereId, LockModeType.PESSIMISTIC_WRITE);
-            return enchere.misesDecroissantes();
+            return enchere.misesDesCandidats();
         });
 
         // Les appels réseau sont faits hors transaction

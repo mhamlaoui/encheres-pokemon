@@ -153,4 +153,12 @@ class ClotureEncheresTest {
         cloture.cloturer();
         verifierGagnant(e, SACHA, 700);
     }
+
+    @Test
+    void unJoueurQuiNePeutPasPayerNeGagnePasAvecUneMisePlusBasse() {
+        solde(SACHA, 650);
+        Enchere e = terminee(null, mise(ONDINE, 500), mise(SACHA, 600), mise(SACHA, 700));
+        cloture.cloturer();
+        verifierGagnant(e, ONDINE, 500);
+    }
 }
