@@ -155,6 +155,12 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Enchere"
+        "400":
+          description: Utilisateur non précisé
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
   /encheres/{enchereId}/paiement:
     parameters:
       - $ref: "#/components/parameters/EnchereId"
@@ -200,7 +206,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Probleme"
         "503":
-          description: Le service Utilisateurs ne répond pas, le paiement reste en cours
+          description: Le service Utilisateurs ne répond pas, le paiement sera repris automatiquement
           content:
             application/problem+json:
               schema:

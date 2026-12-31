@@ -7,6 +7,7 @@ import fr.unilim.pokemon.encheres.modele.EtatPokemon;
 import fr.unilim.pokemon.encheres.modele.StatutEnchere;
 import io.quarkus.logging.Log;
 import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.LockModeType;
@@ -18,6 +19,9 @@ import jakarta.ws.rs.WebApplicationException;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Paiement d'une enchère. L'argent et le Pokémon sont dans deux services différents, donc une seule
@@ -33,21 +37,69 @@ public class PaiementService {
     @RestClient
     UtilisateurClient utilisateurs;
 
+    /** Les paiements traités en ce moment, pour que la reprise automatique ne s'en mêle pas. */
+    private final Set<Long> enTraitement = ConcurrentHashMap.newKeySet();
+
     public Enchere payer(Long enchereId, Long utilisateurId) {
-        Enchere enchere = QuarkusTransaction.requiringNew().call(() -> commencer(enchereId, utilisateurId));
+        // 404 si elle n'existe pas. Transaction à part, sinon Hibernate garderait l'ancien statut en mémoire
+        QuarkusTransaction.requiringNew().run(() -> encheres.trouver(enchereId));
+        if (!enTraitement.add(enchereId)) {
+            throw new ClientErrorException("Un paiement est déjà en cours pour cette enchère.", 409);
+        }
+        try {
+            Enchere enchere = QuarkusTransaction.requiringNew().call(() -> commencer(enchereId, utilisateurId));
+            terminer(enchere);
+        } finally {
+            enTraitement.remove(enchereId);
+        }
+        return encheres.trouver(enchereId);
+    }
+
+    /** Reprend les paiements restés PAIEMENT_EN_COURS après une panne ou un redémarrage. */
+    @Scheduled(every = "10s", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
+    public void reprendre() {
+        List<Long> interrompus = QuarkusTransaction.requiringNew().call(() ->
+                Enchere.<Enchere>list("statut", StatutEnchere.PAIEMENT_EN_COURS).stream().map(e -> e.id).toList());
+
+        for (Long enchereId : interrompus) {
+            if (enTraitement.add(enchereId)) {
+                try {
+                    reprendre(enchereId);
+                } finally {
+                    enTraitement.remove(enchereId);
+                }
+            }
+        }
+    }
+
+    private void reprendre(Long enchereId) {
+        // Le paiement a pu se terminer entre la lecture de la liste et maintenant
+        Enchere enchere = QuarkusTransaction.requiringNew().call(() -> Enchere.findById(enchereId));
+        if (enchere.statut != StatutEnchere.PAIEMENT_EN_COURS) {
+            return;
+        }
+        try {
+            terminer(enchere);
+        } catch (WebApplicationException e) {
+            Log.warn("Reprise du paiement de l'enchère " + enchereId + " : " + e.getMessage());
+        }
+    }
+
+    /** Étapes 2 et 3. */
+    private void terminer(Enchere enchere) {
         try {
             deplacerArgent(enchere);
         } catch (BadRequestException e) {
             // Rien n'a été débité : le joueur peut réessayer ou abandonner
-            changerStatut(enchereId, StatutEnchere.EN_ATTENTE_PAIEMENT);
+            changerStatut(enchere.id, StatutEnchere.EN_ATTENTE_PAIEMENT);
             throw e;
         } catch (RuntimeException e) {
-            // On ne sait pas si le débit a eu lieu : l'enchère reste PAIEMENT_EN_COURS
-            Log.warn("Paiement de l'enchère " + enchereId + " interrompu : " + e.getMessage());
-            throw new ServiceUnavailableException("Le service Utilisateurs ne répond pas, paiement interrompu.");
+            // On ne sait pas si le débit a eu lieu : l'enchère reste PAIEMENT_EN_COURS, reprendre() s'en occupera
+            Log.warn("Paiement de l'enchère " + enchere.id + " interrompu : " + e.getMessage());
+            throw new ServiceUnavailableException(
+                    "Le service Utilisateurs ne répond pas, le paiement sera repris automatiquement.");
         }
-        changerStatut(enchereId, StatutEnchere.PAYEE);
-        return encheres.trouver(enchereId);
+        changerStatut(enchere.id, StatutEnchere.PAYEE);
     }
 
     /** Étape 1 : vérifie la demande et réserve l'enchère. */
@@ -55,7 +107,6 @@ public class PaiementService {
         if (utilisateurId == null) {
             throw new BadRequestException("Il faut préciser l'utilisateur.");
         }
-        encheres.trouver(enchereId); // 404 si elle n'existe pas
         Enchere enchere = Enchere.findById(enchereId, LockModeType.PESSIMISTIC_WRITE);
         Enchere.getEntityManager().refresh(enchere); // relit l'état, une autre demande a pu passer avant
         if (enchere.statut != StatutEnchere.EN_ATTENTE_PAIEMENT) {

@@ -43,6 +43,12 @@ public class EnchereResource {
     }
 
     @GET
+    @Path("/gagnees")
+    public List<EnchereDTO> gagnees(@QueryParam("utilisateurId") Long utilisateurId) {
+        return service.listerGagnees(utilisateurId).stream().map(EnchereDTO::de).toList();
+    }
+
+    @GET
     @Path("/{enchereId}")
     public EnchereDTO detail(@PathParam("enchereId") Long enchereId) {
         return EnchereDTO.de(service.trouver(enchereId));

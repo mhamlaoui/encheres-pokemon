@@ -4,11 +4,14 @@ import fr.unilim.pokemon.encheres.client.NouveauMouvement;
 import fr.unilim.pokemon.encheres.client.UtilisateurClient;
 import fr.unilim.pokemon.encheres.modele.Enchere;
 import fr.unilim.pokemon.encheres.modele.EtatPokemon;
+import fr.unilim.pokemon.encheres.modele.Mise;
 import fr.unilim.pokemon.encheres.modele.StatutEnchere;
+import fr.unilim.pokemon.encheres.service.PaiementService;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.response.ValidatableResponse;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.ProcessingException;
@@ -24,7 +27,9 @@ import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -42,11 +47,18 @@ class PaiementTest {
     @RestClient
     UtilisateurClient utilisateurs;
 
+    @Inject
+    PaiementService paiements;
+
     Long enchereId;
 
     /** Sacha a gagné et doit 700 Limcoins au système. */
     @BeforeEach
     void preparer() {
+        QuarkusTransaction.requiringNew().run(() -> {
+            Mise.deleteAll();
+            Enchere.deleteAll();
+        });
         enchereId = QuarkusTransaction.requiringNew().call(() -> {
             Enchere e = Donnees.enchere(Donnees.pikachu(), OffsetDateTime.now().minusMinutes(1));
             e.statut = StatutEnchere.EN_ATTENTE_PAIEMENT;
@@ -159,5 +171,58 @@ class PaiementTest {
 
         assertEquals(1, appels.stream().map(CompletableFuture::join).filter(code -> code == 200).count());
         Mockito.verify(utilisateurs, Mockito.times(1)).enregistrerMouvement(any(), any());
+    }
+
+    @Test
+    void unPaiementInterrompuEstRepris() {
+        Mockito.doThrow(new ProcessingException("délai dépassé")).when(utilisateurs)
+                .enregistrerMouvement(eq(SACHA), any());
+        payer(enchereId, SACHA).statusCode(503);
+
+        paiements.reprendre(); // toujours en panne
+        assertEquals(StatutEnchere.PAIEMENT_EN_COURS, relire().statut);
+
+        Mockito.doNothing().when(utilisateurs).enregistrerMouvement(eq(SACHA), any());
+        paiements.reprendre();
+        assertEquals(StatutEnchere.PAYEE, relire().statut);
+        assertEquals(SACHA, relire().pokemon.proprietaireId);
+        // Toujours le même operationId : même si le premier débit était passé, il n'est compté qu'une fois
+        Mockito.verify(utilisateurs, Mockito.times(3)).enregistrerMouvement(SACHA, debit());
+    }
+
+    @Test
+    void uneRepriseRefuseeRemetLEnchereEnAttente() {
+        modifier(e -> e.statut = StatutEnchere.PAIEMENT_EN_COURS);
+        Mockito.doThrow(new BadRequestException()).when(utilisateurs).enregistrerMouvement(eq(SACHA), any());
+
+        paiements.reprendre();
+        assertEquals(StatutEnchere.EN_ATTENTE_PAIEMENT, relire().statut);
+    }
+
+    @Test
+    void laRepriseIgnoreUnPaiementEnTrainDeSeFaire() {
+        // La reprise passe pendant que le débit du joueur est en cours
+        Mockito.doAnswer(appel -> {
+            paiements.reprendre();
+            return null;
+        }).when(utilisateurs).enregistrerMouvement(eq(SACHA), any());
+
+        payer(enchereId, SACHA).statusCode(200);
+        Mockito.verify(utilisateurs, Mockito.times(1)).enregistrerMouvement(any(), any());
+    }
+
+    @Test
+    void listeDesEncheresGagnees() {
+        long joueur = 1000 + enchereId; // un joueur propre à ce test
+        modifier(e -> e.gagnantId = joueur);
+
+        given().queryParam("utilisateurId", joueur).get("/encheres/gagnees").then().statusCode(200)
+                .body("id", contains(enchereId.intValue()))
+                .body("montantDu", contains(700));
+
+        payer(enchereId, joueur).statusCode(200);
+        given().queryParam("utilisateurId", joueur).get("/encheres/gagnees").then()
+                .statusCode(200).body("$", empty());
+        given().get("/encheres/gagnees").then().statusCode(400);
     }
 }

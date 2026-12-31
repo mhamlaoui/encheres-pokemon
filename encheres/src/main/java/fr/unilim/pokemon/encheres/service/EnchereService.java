@@ -8,6 +8,7 @@ import fr.unilim.pokemon.encheres.modele.Stat;
 import fr.unilim.pokemon.encheres.modele.StatutEnchere;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.NotFoundException;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
@@ -42,6 +43,15 @@ public class EnchereService {
             throw new NotFoundException("L'enchère " + enchereId + " n'existe pas.");
         }
         return enchere;
+    }
+
+    /** Les enchères qu'un joueur a gagnées et dont le paiement n'est pas terminé, la plus urgente d'abord. */
+    public List<Enchere> listerGagnees(Long utilisateurId) {
+        if (utilisateurId == null) {
+            throw new BadRequestException("Il faut préciser l'utilisateur.");
+        }
+        return Enchere.list("gagnantId = ?1 and statut in ?2 order by echeancePaiement, id", utilisateurId,
+                List.of(StatutEnchere.EN_ATTENTE_PAIEMENT, StatutEnchere.PAIEMENT_EN_COURS));
     }
 
     /** Toutes les ventes d'un Pokémon, de la plus ancienne à la plus récente. */
