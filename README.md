@@ -10,7 +10,7 @@ React :5173 --GraphQL--> Passerelle :8080 --REST--> Catalogue    :8081 --> PokeA
 
 ## Lancer l'application
 
-Il faut Java 21. Sous Windows, remplacer `./gradlew` par `gradlew.bat`.
+Il faut Java 21 et Node.js 22. La première fois, lancer `npm install` dans le dossier `react/`. Sous Windows, remplacer `./gradlew` par `gradlew.bat`.
 Ouvrir un terminal par commande, et commencer par la base de données :
 
 | Commande | Rôle | Adresse |
@@ -20,6 +20,7 @@ Ouvrir un terminal par commande, et commencer par la base de données :
 | `./gradlew :encheres:quarkusDev -Ddebug=5006` | service Enchères | http://localhost:8082/q/swagger-ui |
 | `./gradlew :utilisateurs:quarkusDev -Ddebug=5007` | service Utilisateurs | http://localhost:8083/q/swagger-ui |
 | `./gradlew :passerelle:quarkusDev -Ddebug=5008` | passerelle GraphQL | http://localhost:8080/q/graphql-ui |
+| `npm run dev` (dans `react/`) | site React | http://localhost:5173 |
 
 Console H2 : URL `jdbc:h2:tcp://localhost:9092/./encheres` (ou `catalogue`, `utilisateurs`), utilisateur `sa`, mot de passe `sa`.
 Les bases sont des fichiers du dossier `donnees/`. Pour repartir de zéro, arrêter H2 et supprimer ce dossier.

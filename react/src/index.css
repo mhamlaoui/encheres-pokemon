@@ -1,0 +1,55 @@
+:root {
+  --fond: #f4f6fa;
+  --texte: #1f2937;
+  --principal: #2a4b8d;
+  --accent: #ffcb05;
+  --erreur: #b42318;
+  font-family: system-ui, sans-serif;
+  color: var(--texte);
+  background: var(--fond);
+}
+
+body {
+  margin: 0;
+}
+
+.entete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 2rem;
+  padding: 1rem 1.5rem;
+  background: var(--principal);
+  color: white;
+  border-bottom: 4px solid var(--accent);
+}
+
+.entete h1 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.entete nav {
+  display: flex;
+  gap: 1.2rem;
+}
+
+.entete a {
+  color: white;
+  text-decoration: none;
+  padding-bottom: 2px;
+}
+
+.entete a.active {
+  border-bottom: 2px solid var(--accent);
+}
+
+main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.erreur {
+  color: var(--erreur);
+}
