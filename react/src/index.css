@@ -101,3 +101,36 @@ main {
   color: var(--erreur);
   font-weight: bold;
 }
+
+.filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.filtres label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.9rem;
+}
+
+input,
+select,
+button {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #b6bfd0;
+  border-radius: 6px;
+  background: white;
+}
+
+.filtres input {
+  width: 8rem;
+}
+
+button {
+  cursor: pointer;
+}
