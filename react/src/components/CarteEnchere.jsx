@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import CompteARebours from './CompteARebours.jsx'
 
 export default function CarteEnchere({ enchere }) {
@@ -21,6 +22,9 @@ export default function CarteEnchere({ enchere }) {
       </p>
       <p>
         Fin : <CompteARebours fin={enchere.dateFin} />
+      </p>
+      <p>
+        <Link to={`/encheres/${enchere.id}`}>Voir et miser</Link>
       </p>
     </article>
   )

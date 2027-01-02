@@ -134,3 +134,57 @@ button {
 button {
   cursor: pointer;
 }
+
+.joueur {
+  margin-left: auto;
+}
+
+.joueur input {
+  width: 4rem;
+  margin-left: 0.5rem;
+}
+
+.detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 2rem;
+}
+
+.detail h2 {
+  margin-top: 0;
+}
+
+.detail .image {
+  background: white;
+  border: 1px solid #d9dee8;
+  border-radius: 10px;
+  padding: 1rem;
+  text-align: center;
+}
+
+.detail img {
+  max-width: 100%;
+  max-height: 320px;
+}
+
+.mise {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.8rem;
+}
+
+.mise label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.mise p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.succes {
+  color: #1a7f37;
+}
