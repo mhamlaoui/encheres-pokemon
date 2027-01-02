@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { graphql } from '../api/graphql.js'
 import CompteARebours from '../components/CompteARebours.jsx'
 import FormulaireMise from '../components/FormulaireMise.jsx'
+import HistoriqueMises from '../components/HistoriqueMises.jsx'
 
 const ENCHERE = `
   query Enchere($id: ID!) {
@@ -11,6 +12,7 @@ const ENCHERE = `
       dateFin
       pokemon { nom description types miseAPrix imageUrl stats { nom valeur } }
       meilleureMise { montant }
+      historique { id montant date utilisateur { id nom } }
     }
   }`
 
@@ -78,6 +80,8 @@ export default function DetailEnchere({ utilisateurId }) {
           />
         </div>
       </div>
+      <h3>Historique des mises</h3>
+      <HistoriqueMises mises={enchere.historique} utilisateurId={utilisateurId} />
       <h3>Statistiques</h3>
       <ul>
         {pokemon.stats.map((stat) => (

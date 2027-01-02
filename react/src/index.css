@@ -188,3 +188,16 @@ button {
 .succes {
   color: #1a7f37;
 }
+
+.historique {
+  border-collapse: collapse;
+  background: white;
+  min-width: min(100%, 420px);
+}
+
+.historique th,
+.historique td {
+  text-align: left;
+  padding: 0.5rem 0.8rem;
+  border-bottom: 1px solid #d9dee8;
+}
