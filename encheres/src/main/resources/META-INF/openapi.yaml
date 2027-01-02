@@ -278,6 +278,12 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/PokemonPossede"
+        "400":
+          description: Propriétaire non précisé
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
   /pokemons/{pokemonId}/encheres:
     parameters:
       - $ref: "#/components/parameters/PokemonId"
@@ -357,6 +363,12 @@ paths:
       responses:
         "204":
           description: Pokémon vendu. Le prix n'est pas communiqué, seul le solde change.
+        "400":
+          description: Utilisateur non précisé
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
         "403":
           description: L'utilisateur n'est pas le propriétaire
           content:
@@ -371,6 +383,12 @@ paths:
                 $ref: "#/components/schemas/Probleme"
         "409":
           description: Le Pokémon est déjà en vente, en entraînement ou vendu
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Probleme"
+        "503":
+          description: Pokémon vendu, mais le versement est retardé. Il sera fait automatiquement.
           content:
             application/problem+json:
               schema:
