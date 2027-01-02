@@ -7,23 +7,32 @@ import jakarta.persistence.ManyToOne;
 
 import java.time.OffsetDateTime;
 
-/** Une mise n'est jamais modifiée ni supprimée : l'historique reste complet. */
+/** une mise n'est jamais modifiée ni supprimée l'historique reste complet */
 @Entity
 public class Mise extends PanacheEntity {
 
     @ManyToOne(optional = false)
-    public Enchere enchere;
+    public Enchere enchere; // enchere sur laquelle on mise
 
-    /** L'utilisateur vit dans un autre service : on ne garde que son identifiant. */
+    /**
+     * id de l'utilisateur qui a misé, l'utilisateur est dans un autre service
+     */
     public Long utilisateurId;
-
+    // montant misé
     public int montant;
-
+    // date et heure de la mise, on utilise le @column pour renommer car date est
+    // déja utilisé en SQL sinon
+    // conflit
     @Column(name = "date_mise")
     public OffsetDateTime date;
 
+    // constructeur pour JPA
     public Mise() {
     }
+
+    // constructeur réel, on utilise offsetdatetime.now() pour
+    // indiquer le moment de
+    // la mise réelle
 
     public Mise(Enchere enchere, Long utilisateurId, int montant) {
         this.enchere = enchere;

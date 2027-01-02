@@ -17,42 +17,59 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** La vente d'un Pokémon. Un même Pokémon peut passer par plusieurs enchères. */
+/**
+ * vente d'un pokémon, sans oublier qu'un pokémon peut être vendu aujourd'hui
+ * demain après demain
+ * bref il peut repasser plusieurs fois ici
+ */
 @Entity
 public class Enchere extends PanacheEntity {
 
     @ManyToOne(optional = false)
-    public Pokemon pokemon;
+    public Pokemon pokemon; // le fameux pokémon en vente
 
-    /** Null si le vendeur est le système. */
+    /**
+     * ID de la personne qui vend le pokémon, on s'en sert pour que la personne
+     * qui a déposé le pokémon ne puisse pas enchérir dessus,
+     * si c'est le système qui met le pokémon la valeur est NULL
+     */
     public Long vendeurId;
 
-    /** Copie du prix de départ : celui du Pokémon change s'il est remis aux enchères. */
+    /**
+     * copie du prix de depart pour cette enchère
+     */
     public int miseAPrix;
-
+    // date et heure de la fin de l'enchère
     public OffsetDateTime dateFin;
-
+    // statut : EN_COURS, EN_ATTENTE_PAIEMENT, PAIEMENT_EN_COURS, PAYEE, SANS_PRENEUR
     @Enumerated(EnumType.STRING)
     public StatutEnchere statut;
-
+    // id du gagnant, celui qui prends le pokémon a la fin, si personne NULL
     public Long gagnantId;
+    // le prix que le gagnant doit payer pour le pokémon héhé rien n'est gratuit
     public Integer montantDu;
+    // echeance avant mise en demeure & huissier de justice
     public OffsetDateTime echeancePaiement;
 
-    /** Les joueurs qui ont gagné cette enchère mais ne l'ont pas payée. */
+    /** les gens qui ont gagné mais qui ont pas payé */
     @ElementCollection
     public Set<Long> ecartes = new HashSet<>();
-
+    // historique de la première mise ---> la dernière (ordre par id)
     @OneToMany(mappedBy = "enchere", cascade = CascadeType.ALL)
     @OrderBy("id")
     public List<Mise> mises = new ArrayList<>();
 
-    /** Null si personne n'a encore misé. */
+    /** Null au début, sinon la valeur misée la plus elevé */
     public Mise meilleureMise() {
         return mises.stream().max(Comparator.comparingInt(m -> m.montant)).orElse(null);
     }
 
-    /** La meilleure mise de chaque joueur encore en course, de la plus haute à la plus basse. */
+    /**
+     * fonction qui permet de renvoyer la meilleure mise de chaque enchérisseur
+     * dans un ordre décroissant, sans ceux qui sont déjà dans ecartes,
+     * sert à trier les acheteurs, si le premier ne peut pas payer, on prend le
+     * deuxième etc.
+     */
     public List<Mise> misesDesCandidats() {
         Set<Long> dejaVus = new HashSet<>(ecartes);
         return mises.stream()
@@ -61,13 +78,18 @@ public class Enchere extends PanacheEntity {
                 .toList();
     }
 
-    /** La meilleure mise, ou la mise à prix si personne n'a encore misé. */
+    /** la meilleure mise, ou la mise à prix si personne n'a encore misé. */
     public int prixActuel() {
         Mise meilleure = meilleureMise();
         return meilleure == null ? miseAPrix : meilleure.montant;
     }
 
-    /** Écarte le gagnant actuel. La clôture cherchera un autre gagnant, puisque la date de fin est passée. */
+    /**
+     * appelée quand le gagnant abandonne ou que son délai de paiement est dépassé :
+     * on le rajoute dans ecartes, on efface gagnant/montant/échéance
+     * et on remet le statut à EN_COURS. Comme la date de fin est déjà passée,
+     * la clôture suivante reprendra le premier candidat de misesDesCandidats().
+     */
     public void ecarterGagnant() {
         ecartes.add(gagnantId);
         gagnantId = null;
@@ -76,19 +98,21 @@ public class Enchere extends PanacheEntity {
         statut = StatutEnchere.EN_COURS;
     }
 
-    /** Les enchères ouvertes, celles qui finissent en premier d'abord. */
+    /** liste des enchères ouvertes */
     public static List<Enchere> enCours() {
         return list("statut = ?1 and dateFin > ?2 order by dateFin, id",
                 StatutEnchere.EN_COURS, OffsetDateTime.now());
     }
 
-    /** Les enchères dont la date de fin est passée mais qui n'ont pas encore été traitées. */
+    /**
+     * ce que cloturer doit traiter
+     */
     public static List<Enchere> aCloturer() {
         return list("statut = ?1 and dateFin <= ?2 order by dateFin, id",
                 StatutEnchere.EN_COURS, OffsetDateTime.now());
     }
 
-    /** Les enchères dont le gagnant a laissé passer le délai de paiement. */
+    /** gagnant en retard de paiement */
     public static List<Enchere> impayees() {
         return list("statut = ?1 and echeancePaiement <= ?2 order by id",
                 StatutEnchere.EN_ATTENTE_PAIEMENT, OffsetDateTime.now());

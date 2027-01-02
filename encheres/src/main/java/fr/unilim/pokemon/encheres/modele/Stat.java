@@ -2,7 +2,7 @@ package fr.unilim.pokemon.encheres.modele;
 
 import jakarta.persistence.Embeddable;
 
-/** Une statistique de combat (attaque, vitesse...), stockée avec son Pokémon. */
+/** statistique du pokémon + constructeur */
 @Embeddable
 public class Stat {
 
